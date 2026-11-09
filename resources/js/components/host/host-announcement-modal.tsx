@@ -40,6 +40,7 @@ type Props = {
     settings: HostAnnouncerSettings;
     categories?: GuestCategory[];
     isLiveNewRegistration?: boolean;
+    isPriorityOverride?: boolean;
 };
 
 export function HostAnnouncementModal({
@@ -56,6 +57,7 @@ export function HostAnnouncementModal({
     settings,
     categories,
     isLiveNewRegistration = false,
+    isPriorityOverride = false,
 }: Props) {
     const [isCalling, setIsCalling] = useState(false);
     const lastTapRef = useRef<number>(0);
@@ -216,12 +218,17 @@ export function HostAnnouncementModal({
                     <div>
                         {/* Category & Status Badges - directly above the name of guest */}
                         <div className="mb-3 flex flex-wrap items-center gap-2">
-                            {isLiveNewRegistration && (
+                            {isPriorityOverride ? (
+                                <Badge className="animate-pulse gap-1.5 bg-rose-600 px-3 py-1 text-xs font-black tracking-wide text-white shadow-md shadow-rose-600/30">
+                                    <Crown className="size-3.5 fill-amber-300 text-amber-300" />
+                                    <span>TOP PROTOCOL PRIORITY OVERRIDE</span>
+                                </Badge>
+                            ) : isLiveNewRegistration ? (
                                 <Badge className="animate-bounce gap-1 bg-amber-500 text-xs font-black text-neutral-950 shadow-md shadow-amber-500/30 hover:bg-amber-600">
                                     <Sparkles className="size-3.5 fill-current" />
                                     <span>JUST REGISTERED (LIVE ARRIVAL)</span>
                                 </Badge>
-                            )}
+                            ) : null}
 
                             <Badge
                                 variant="outline"

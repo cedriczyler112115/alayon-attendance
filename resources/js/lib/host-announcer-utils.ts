@@ -571,3 +571,46 @@ export function getCategoryBadgeClass(slug?: string): string {
             return 'bg-neutral-500/15 text-neutral-700 dark:text-neutral-300 border-neutral-500/30';
     }
 }
+
+/**
+ * Determine if candidate attendee has strictly higher protocol priority rank than current attendee.
+ * Rules:
+ * 1. Category Protocol Order (lower order number = higher priority, e.g. 1 < 5)
+ * 2. Within same category order: arrival time (FIFO - earlier arrival has higher priority)
+ * 3. Fallback: lower ID
+ */
+export function isHigherProtocolPriority(
+    candidate: Attendee,
+    current: Attendee,
+    categories?: { id: number; order?: number }[],
+): boolean {
+    const categoryOrderMap = new Map<number, number>();
+    if (categories && categories.length > 0) {
+        categories.forEach((cat) => {
+            if (cat.id && typeof cat.order === 'number') {
+                categoryOrderMap.set(cat.id, cat.order);
+            }
+        });
+    }
+
+    const orderCandidate =
+        categoryOrderMap.get(candidate.category_id) ??
+        candidate.category?.order ??
+        999;
+    const orderCurrent =
+        categoryOrderMap.get(current.category_id) ??
+        current.category?.order ??
+        999;
+
+    if (orderCandidate !== orderCurrent) {
+        return orderCandidate < orderCurrent;
+    }
+
+    const timeCandidate = new Date(candidate.created_at || 0).getTime();
+    const timeCurrent = new Date(current.created_at || 0).getTime();
+    if (timeCandidate !== timeCurrent) {
+        return timeCandidate < timeCurrent;
+    }
+
+    return candidate.id < current.id;
+}

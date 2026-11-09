@@ -4,6 +4,7 @@ import {
     Check,
     CheckCircle2,
     Clock,
+    Crown,
     Filter,
     Layers,
     MapPin,
@@ -38,6 +39,7 @@ import {
     getSortModeLabel,
     type HostAnnouncerSettings,
     isCategoryAllowedToCall,
+    isHigherProtocolPriority,
     loadHostAnnouncerSettings,
     playNewRegistrationChime,
     saveHostAnnouncerSettings,
@@ -166,6 +168,7 @@ export default function HostAnnouncement({
     lastKnownIdRef.current = lastKnownId;
 
     const [isLiveRegistration, setIsLiveRegistration] = useState(false);
+    const [isPriorityOverride, setIsPriorityOverride] = useState(false);
     const [isPollingActive, setIsPollingActive] = useState(true);
     const [newRegistrationAlert, setNewRegistrationAlert] =
         useState<Attendee | null>(null);
@@ -181,6 +184,7 @@ export default function HostAnnouncement({
     const openModalForGuest = (
         guest: Attendee,
         isLiveArrival: boolean = false,
+        isPriorityPreemption: boolean = false,
     ) => {
         if (guest.status !== 'registered') {
             return;
@@ -189,6 +193,7 @@ export default function HostAnnouncement({
         setModalGuest(guest);
         setCurrentGuestId(guest.id);
         setIsLiveRegistration(isLiveArrival);
+        setIsPriorityOverride(isPriorityPreemption);
         setIsModalOpen(true);
         isModalOpenRef.current = true;
     };
@@ -375,43 +380,110 @@ export default function HostAnnouncement({
         return queue.filter((a) => a.status === 'registered');
     }, [queue]);
 
+    // Authoritative queue of uncalled registered guests allowed to call, sorted strictly by protocol priority
+    const protocolPriorityQueue = useMemo(() => {
+        const uncalled = attendees.filter(
+            (a) =>
+                a.status === 'registered' &&
+                isCategoryAllowedToCall(a, categories),
+        );
+        return sortAndFilterAttendees(
+            uncalled,
+            {
+                ...settings,
+                sortMode: 'protocol',
+                statusFilter: 'pending',
+                selectedCategoryId: 'all',
+                attendanceFilter: 'all',
+            },
+            '',
+            categories,
+        );
+    }, [attendees, settings, categories]);
+
     // Current guest being displayed in the modal (fallback to lookup if modalGuest is not directly set)
     const currentGuest = useMemo(() => {
         if (modalGuest) return modalGuest;
         if (!currentGuestId) return null;
         return (
+            protocolPriorityQueue.find((a) => a.id === currentGuestId) ||
             queue.find((a) => a.id === currentGuestId) ||
             attendees.find((a) => a.id === currentGuestId) ||
             null
         );
-    }, [modalGuest, currentGuestId, queue, attendees]);
+    }, [modalGuest, currentGuestId, protocolPriorityQueue, queue, attendees]);
 
     const currentGuestModalIndex = useMemo(() => {
         if (!currentGuest) return -1;
-        const idx = queue.findIndex((a) => a.id === currentGuest.id);
+        const idx = protocolPriorityQueue.findIndex(
+            (a) => a.id === currentGuest.id,
+        );
         return idx;
-    }, [queue, currentGuest]);
+    }, [protocolPriorityQueue, currentGuest]);
 
     // Next guest in queue ready to be called via popup modal
     const nextUpGuest = useMemo(() => {
-        return queue.find((a) => a.status === 'registered') || queue[0] || null;
-    }, [queue]);
+        return protocolPriorityQueue[0] || queue.find((a) => a.status === 'registered') || queue[0] || null;
+    }, [protocolPriorityQueue, queue]);
 
-    // Automatic Pop-Up:
-    // Whenever there is an entry in the Announcement Queue Sequence list that is allowed to call and registered, automatically popup the modal so that it will be called by the host.
+    // Automatic Pop-Up & Protocol Priority Preemption:
+    // 1. If modal is already open: automatically replace current popup announcement if there is a queued
+    //    guest that has higher protocol priority than the currently displayed guest.
+    // 2. If modal is closed: automatically pop up the top-priority queued guest.
     useEffect(() => {
-        if (isModalOpen || isAdvancingRef.current) return;
-        if (!settings.autoPopupNewRegistrations) return;
+        if (isAdvancingRef.current) return;
 
-        const nextPending = queue.find((a) => a.status === 'registered');
-        if (nextPending && nextPending.id !== dismissedGuestId) {
-            openModalForGuest(nextPending, false);
+        const topPriorityQueuedGuest = protocolPriorityQueue[0] || null;
+        if (!topPriorityQueuedGuest) return;
+
+        if (isModalOpen && currentGuest) {
+            // Check if top-priority queued guest is different from the currently displayed guest
+            if (topPriorityQueuedGuest.id !== currentGuest.id) {
+                const shouldReplace =
+                    currentGuest.status !== 'registered' ||
+                    isHigherProtocolPriority(
+                        topPriorityQueuedGuest,
+                        currentGuest,
+                        categories,
+                    );
+
+                if (shouldReplace) {
+                    openModalForGuest(topPriorityQueuedGuest, true, true);
+                    toast.info(
+                        `Top Protocol Priority: Announcement replaced with ${
+                            topPriorityQueuedGuest.prefix_name
+                                ? `${topPriorityQueuedGuest.prefix_name} `
+                                : ''
+                        }${topPriorityQueuedGuest.fullname || topPriorityQueuedGuest.name} (${
+                            topPriorityQueuedGuest.category?.name || 'Protocol Priority'
+                        })`,
+                        {
+                            icon: <Crown className="size-4 text-amber-500" />,
+                            duration: 5000,
+                        },
+                    );
+                    if (settings.soundEnabled) {
+                        playNewRegistrationChime();
+                    }
+                }
+            }
+            return;
+        }
+
+        if (!isModalOpen && settings.autoPopupNewRegistrations) {
+            // Modal is closed: open for top-priority queued guest unless specifically dismissed
+            if (topPriorityQueuedGuest.id !== dismissedGuestId) {
+                openModalForGuest(topPriorityQueuedGuest, false, false);
+            }
         }
     }, [
-        queue,
+        protocolPriorityQueue,
         isModalOpen,
+        currentGuest,
         settings.autoPopupNewRegistrations,
+        settings.soundEnabled,
         dismissedGuestId,
+        categories,
     ]);
 
     // Live pending count of registered guests allowed to call
@@ -1209,17 +1281,19 @@ export default function HostAnnouncement({
                     }
                     setIsModalOpen(false);
                     setIsLiveRegistration(false);
+                    setIsPriorityOverride(false);
                     setModalGuest(null);
                 }}
                 attendee={currentGuest}
                 queueIndex={
                     currentGuestModalIndex >= 0 ? currentGuestModalIndex : 0
                 }
-                queueTotal={Math.max(queue.length, 1)}
+                queueTotal={Math.max(protocolPriorityQueue.length, 1)}
                 onAnnounceAndNext={handleAnnounceAndNext}
                 settings={settings}
                 categories={categories}
                 isLiveNewRegistration={isLiveRegistration}
+                isPriorityOverride={isPriorityOverride}
             />
         </>
     );
