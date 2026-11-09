@@ -297,9 +297,6 @@ export function HostAnnouncementModal({
                                 <span>REPRESENTED BY</span>
                             </div>
                             <div className="mt-1 text-lg font-bold text-amber-950 dark:text-amber-200">
-                                {attendee.rep_prefix_name
-                                    ? `${attendee.rep_prefix_name} `
-                                    : ''}
                                 {attendee.rep_fullname}
                             </div>
                             {attendee.rep_position && (
