@@ -1,4 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
+import { ShieldCheck } from 'lucide-react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
@@ -117,6 +118,18 @@ export default function Register() {
                                 <InputError
                                     message={errors.password_confirmation}
                                 />
+                            </div>
+
+                            <div className="flex items-start gap-3 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-muted-foreground dark:border-emerald-500/30 dark:bg-emerald-950/20">
+                                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                                <div className="space-y-0.5">
+                                    <p className="font-medium text-foreground">
+                                        Default Access Level: Staff
+                                    </p>
+                                    <p className="text-muted-foreground">
+                                        All newly registered accounts are automatically assigned the <strong>Staff</strong> level (Attendance Registry &amp; Event Dashboard access). An Administrator can adjust user level privileges in Settings.
+                                    </p>
+                                </div>
                             </div>
 
                             <Button
