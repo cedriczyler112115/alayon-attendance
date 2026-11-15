@@ -18,6 +18,7 @@ import {
     SlidersHorizontal,
     Smartphone,
     Sparkles,
+    Table,
     Tag,
     Tv,
     User as UserIcon,
@@ -73,6 +74,15 @@ const allMenuItems: MenuItem[] = [
             'bg-linear-to-br from-emerald-500 to-teal-600 shadow-emerald-500/25',
         description: 'Registry & verification',
         roles: ['admin', 'staff'],
+    },
+    {
+        title: 'Attendees Table',
+        href: '/attendees-table',
+        icon: Table,
+        gradientClass:
+            'bg-linear-to-br from-cyan-500 to-blue-600 shadow-cyan-500/25',
+        description: 'Zero-attendance LGUs & Coverage',
+        roles: ['admin', 'host', 'staff'],
     },
     {
         title: 'Categories',

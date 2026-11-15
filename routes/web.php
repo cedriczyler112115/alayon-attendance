@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\AttendeesTableController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\GuestCategoryController;
 use App\Http\Controllers\HostAnnouncementController;
@@ -173,6 +174,9 @@ Route::middleware(['auth'])->group(function () {
             'stats' => $stats,
         ]);
     })->name('dashboard');
+
+    // Attendees Table (Provinces & Cities/Municipalities with 0 attendees) - Accessible to all authenticated users
+    Route::get('attendees-table', [AttendeesTableController::class, 'index'])->name('attendees.table');
 
     // Host Event Announcement Console (Host and Admin)
     Route::middleware(['role:host,admin'])->group(function () {

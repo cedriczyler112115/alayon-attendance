@@ -3,6 +3,7 @@ import {
     LayoutGrid,
     Megaphone,
     Settings,
+    Table,
     Tag,
     Tv,
     UserCheck,
@@ -57,6 +58,13 @@ export function AppSidebar() {
             icon: UserCheck,
         });
     }
+
+    // Attendees Table: Unrepresented LGUs with 0 attendees (Accessible to all users)
+    mainNavItems.push({
+        title: 'Attendees Table',
+        href: '/attendees-table',
+        icon: Table,
+    });
 
     if (role === 'admin') {
         mainNavItems.push({

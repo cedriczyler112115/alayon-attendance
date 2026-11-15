@@ -143,6 +143,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'dashboard' => true,
             'host' => $this->isHost(),
             'attendees' => $this->isStaff(),
+            'attendees-table' => true,
             default => false,
         };
     }
